@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>PassGuard — Password Strength Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=JetBrains+Mono:wght@300;400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --c-bg:       #050908;
+  --c-bg1:      #090f0c;
+  --c-bg2:      #0d1510;
+  --c-surface:  #111a14;
+  --c-surface2: #162019;
+  --c-border:   rgba(0,255,120,0.10);
+  --c-border2:  rgba(0,255,120,0.22);
+  --c-border3:  rgba(0,255,120,0.40);
+  --c-ng:       #00ff78;
+  --c-ng2:      #00e86a;
+  --c-ng-dim:   rgba(0,255,120,0.08);
+  --c-ng-mid:   rgba(0,255,120,0.18);
+  --c-ng-glow:  rgba(0,255,120,0.35);
+  --c-text:     #d0ffe0;
+  --c-text2:    #7aaa8a;
+  --c-text3:    #3d6650;
+  --c-weak:     #ff3a5c;
+  --c-medium:   #ffb300;
+  --c-strong:   #00ff78;
+  --c-amber:    #ffb300;
+  --c-red:      #ff3a5c;
+  --f-display:  'Orbitron', monospace;
+  --f-mono:     'JetBrains Mono', monospace;
+  --f-body:     'Outfit', sans-serif;
+  --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-xl: 22px;
+  --shadow-ng:   0 0 40px rgba(0,255,120,0.12), 0 0 80px rgba(0,255,120,0.05);
+  --shadow-card: 0 8px 32px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.3);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+body {
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--f-body);
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(0,255,120,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 30% at 90% 80%, rgba(0,200,255,0.04) 0%, transparent 50%),
+    radial-gradient(ellipse 30% 20% at 10% 60%, rgba(0,255,120,0.03) 0%, transparent 50%);
+}
+body::after {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent 0px, transparent 3px, rgba(0,255,120,0.012) 3px, rgba(0,255,120,0.012) 4px);
+}
+.bg-grid {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(0,255,120,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,120,0.025) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse 100% 100% at 50% 0%, black 30%, transparent 80%);
+}
+.orb { position: fixed; border-radius: 50%; pointer-events: none; z-index: 0; }
+.orb-1 { width: 300px; height: 300px; top: -100px; right: -80px; background: radial-gradient(circle, rgba(0,255,120,0.06) 0%, transparent 70%); animation: orbFloat 12s ease-in-out infinite; }
+.orb-2 { width: 200px; height: 200px; bottom: 10%; left: -60px; background: radial-gradient(circle, rgba(0,200,255,0.05) 0%, transparent 70%); animation: orbFloat 16s ease-in-out infinite reverse; }
+.orb-3 { width: 150px; height: 150px; top: 40%; right: 5%; background: radial-gradient(circle, rgba(0,255,120,0.04) 0%, transparent 70%); animation: orbFloat 10s ease-in-out infinite 3s; }
+@keyframes orbFloat { 0%,100%{transform:translate(0,0) scale(1)} 33%{transform:translate(20px,-30px) scale(1.05)} 66%{transform:translate(-15px,20px) scale(0.95)} }
+
+.page { position: relative; z-index: 1; max-width: 680px; margin: 0 auto; padding: 2.5rem 1.2rem 5rem; }
+@media(min-width:768px) { .page { padding: 3.5rem 2rem 6rem; } }
+
+/* HEADER */
+.header { text-align: center; margin-bottom: 2.5rem; animation: fadeUp 0.8s ease both; }
+.header-badge {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--c-ng-dim); border: 1px solid var(--c-border2); border-radius: 999px;
+  padding: 5px 14px; font-family: var(--f-mono); font-size: 10px; font-weight: 500;
+  color: var(--c-ng); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1.1rem;
+}
+.dot-live { width: 6px; height: 6px; border-radius: 50%; background: var(--c-ng); box-shadow: 0 0 8px var(--c-ng); animation: pulse 2s ease infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.header h1 { font-family: var(--f-display); font-size: clamp(2rem,7vw,3.2rem); font-weight: 900; letter-spacing: -1px; line-height: 1; color: var(--c-ng); text-shadow: 0 0 40px rgba(0,255,120,0.5), 0 0 80px rgba(0,255,120,0.2); margin-bottom: 0.5rem; }
+.header h1 span { color: var(--c-text); text-shadow: none; opacity: 0.6; }
+.header-sub { font-family: var(--f-body); font-size: 14px; font-weight: 300; color: var(--c-text2); letter-spacing: 0.5px; }
+
+/* CARDS */
+.card {
+  background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-xl);
+  padding: 1.5rem; margin-bottom: 1rem; position: relative; overflow: hidden;
+  box-shadow: var(--shadow-card); transition: border-color 0.4s, box-shadow 0.4s;
+  animation: fadeUp 0.6s ease both;
+}
+.card:nth-child(1){animation-delay:.1s} .card:nth-child(2){animation-delay:.2s}
+.card:nth-child(3){animation-delay:.3s} .card:nth-child(4){animation-delay:.4s}
+.card:nth-child(5){animation-delay:.5s} .card:nth-child(6){animation-delay:.6s}
+.card:hover { border-color: var(--c-border2); }
+.card.glow-active { border-color: var(--c-border3); box-shadow: var(--shadow-card), var(--shadow-ng); }
+.card::before { content: ''; position: absolute; top: 0; left: 15%; right: 15%; height: 1px; background: linear-gradient(90deg, transparent, var(--c-ng), transparent); opacity: 0.3; }
+.card::after  { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, var(--c-ng-dim), transparent, var(--c-ng-dim)); opacity: 0.4; }
+.card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.2rem; }
+.section-title { font-family: var(--f-mono); font-size: 10px; font-weight: 600; color: var(--c-ng); letter-spacing: 3px; text-transform: uppercase; opacity: 0.8; display: flex; align-items: center; gap: 8px; }
+.section-title::before { content: '//'; opacity: 0.5; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:none} }
+
+/* INPUT */
+.pw-input-wrap { position: relative; display: flex; align-items: center; }
+.pw-prefix { position: absolute; left: 16px; font-family: var(--f-mono); font-size: 13px; color: var(--c-ng); opacity: 0.4; pointer-events: none; z-index: 2; transition: opacity 0.2s; }
+.pw-input {
+  width: 100%; background: var(--c-bg1); border: 1.5px solid var(--c-border2); border-radius: var(--r-lg);
+  padding: 16px 52px 16px 44px; font-family: var(--f-mono); font-size: clamp(14px,3vw,16px); font-weight: 400;
+  color: var(--c-ng); outline: none; transition: all 0.35s; letter-spacing: 2px; caret-color: var(--c-ng);
+}
+.pw-input::placeholder { color: var(--c-text3); letter-spacing: 0.5px; font-size: 13px; font-weight: 300; }
+.pw-input:focus { border-color: var(--c-ng); box-shadow: 0 0 0 4px rgba(0,255,120,0.08), 0 0 30px rgba(0,255,120,0.12); background: var(--c-bg2); }
+.input-glow { position: absolute; inset: -2px; border-radius: calc(var(--r-lg) + 2px); pointer-events: none; opacity: 0; transition: opacity 0.35s; box-shadow: 0 0 25px rgba(0,255,120,0.15); }
+.pw-input:focus ~ .input-glow { opacity: 1; }
+.eye-btn { position: absolute; right: 14px; background: none; border: none; cursor: pointer; color: var(--c-text3); font-size: 18px; transition: color 0.2s, transform 0.2s; padding: 6px; line-height: 1; border-radius: var(--r-sm); z-index: 2; }
+.eye-btn:hover { color: var(--c-ng); transform: scale(1.1); }
+.eye-btn:active { transform: scale(0.95); }
+.input-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding: 0 4px; }
+.char-counter { font-family: var(--f-mono); font-size: 11px; color: var(--c-text3); letter-spacing: 1px; transition: color 0.3s; }
+.char-counter.good { color: var(--c-ng); }
+.char-counter.warn { color: var(--c-amber); }
+.pw-type-hint { font-family: var(--f-mono); font-size: 10px; color: var(--c-text3); letter-spacing: 1px; }
+
+/* STRENGTH DISPLAY */
+.strength-display { display: grid; grid-template-columns: auto 1fr; gap: 1.4rem; align-items: center; margin-top: 1.4rem; padding-top: 1.4rem; border-top: 1px solid var(--c-border); }
+.gauge-wrap { position: relative; width: 90px; height: 90px; flex-shrink: 0; }
+.gauge-svg { width: 90px; height: 90px; transform: rotate(-90deg); }
+.gauge-track { fill: none; stroke: var(--c-surface2); stroke-width: 6; }
+.gauge-fill { fill: none; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 226; stroke-dashoffset: 226; transition: stroke-dashoffset 0.8s cubic-bezier(.4,0,.2,1), stroke 0.4s; }
+.gauge-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.gauge-score { font-family: var(--f-display); font-size: 20px; font-weight: 700; color: var(--c-ng); line-height: 1; transition: color 0.4s; }
+.gauge-max { font-family: var(--f-mono); font-size: 9px; color: var(--c-text3); letter-spacing: 1px; }
+.strength-info { min-width: 0; }
+.strength-level { font-family: var(--f-display); font-size: clamp(1rem,4vw,1.4rem); font-weight: 700; letter-spacing: 2px; color: var(--c-text3); margin-bottom: 8px; transition: color 0.4s, text-shadow 0.4s; text-transform: uppercase; }
+.strength-level.weak   { color: var(--c-weak);   text-shadow: 0 0 20px rgba(255,58,92,0.4); }
+.strength-level.medium { color: var(--c-medium); text-shadow: 0 0 20px rgba(255,179,0,0.4); }
+.strength-level.strong { color: var(--c-strong); text-shadow: 0 0 20px rgba(0,255,120,0.4); }
+.seg-bar { display: flex; gap: 4px; margin-bottom: 10px; }
+.seg { flex: 1; height: 5px; border-radius: 3px; background: var(--c-surface2); transition: background 0.4s, box-shadow 0.4s; }
+.seg.active-weak   { background: var(--c-weak);   box-shadow: 0 0 8px rgba(255,58,92,0.5); }
+.seg.active-medium { background: var(--c-medium); box-shadow: 0 0 8px rgba(255,179,0,0.5); }
+.seg.active-strong { background: var(--c-strong); box-shadow: 0 0 8px rgba(0,255,120,0.5); }
+.stats-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.stat-pill { display: flex; align-items: center; gap: 6px; background: var(--c-bg1); border: 1px solid var(--c-border); border-radius: 999px; padding: 3px 10px; font-family: var(--f-mono); font-size: 10px; color: var(--c-text2); letter-spacing: 0.5px; transition: all 0.3s; }
+.stat-pill.lit { border-color: var(--c-border2); color: var(--c-ng); background: var(--c-ng-dim); }
+
+/* ANALYTICS */
+.analytics-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+@media(max-width:380px) { .analytics-grid { grid-template-columns: repeat(2,1fr); } }
+.metric-tile { background: var(--c-bg1); border: 1px solid var(--c-border); border-radius: var(--r-md); padding: 12px; transition: all 0.3s; }
+.metric-tile:hover { border-color: var(--c-border2); }
+.metric-label { font-family: var(--f-mono); font-size: 9px; color: var(--c-text3); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+.metric-value { font-family: var(--f-display); font-size: clamp(1rem,3vw,1.2rem); font-weight: 700; color: var(--c-ng); line-height: 1; transition: color 0.3s; }
+.metric-value.dim { color: var(--c-text3); font-family: var(--f-mono); font-size: 13px; font-weight: 400; }
+.metric-sub { font-family: var(--f-mono); font-size: 9px; color: var(--c-text3); margin-top: 3px; }
+
+/* RULES */
+.rules-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px,1fr)); gap: 8px; }
+@media(max-width:400px) { .rules-grid { grid-template-columns: 1fr; } }
+.rule { display: flex; align-items: center; gap: 10px; padding: 10px 13px; background: var(--c-bg1); border: 1px solid var(--c-border); border-radius: var(--r-md); font-size: 13px; color: var(--c-text3); transition: all 0.3s; cursor: default; }
+.rule:hover { border-color: var(--c-border2); color: var(--c-text2); }
+.rule.pass { color: var(--c-text); border-color: rgba(0,255,120,0.3); background: rgba(0,255,120,0.06); }
+.rule.fail { color: var(--c-red); border-color: rgba(255,58,92,0.3); background: rgba(255,58,92,0.05); }
+.rule-check { width: 20px; height: 20px; border-radius: 50%; background: var(--c-surface2); border: 1px solid var(--c-border); display: flex; align-items: center; justify-content: center; font-size: 10px; flex-shrink: 0; transition: all 0.3s; }
+.rule.pass .rule-check { background: var(--c-ng-mid); border-color: var(--c-ng); color: var(--c-ng); box-shadow: 0 0 8px rgba(0,255,120,0.3); }
+.rule.fail .rule-check { background: rgba(255,58,92,0.1); border-color: var(--c-red); color: var(--c-red); }
+.rule-label { font-family: var(--f-body); font-size: 13px; line-height: 1.3; }
+.rule-desc  { font-family: var(--f-mono); font-size: 10px; color: var(--c-text3); margin-top: 1px; }
+
+/* SUGGESTIONS */
+.sug-list { display: flex; flex-direction: column; gap: 7px; }
+.sug-item { display: flex; gap: 11px; align-items: flex-start; padding: 11px 14px; border-radius: var(--r-md); font-size: 13px; line-height: 1.55; animation: slideIn 0.3s ease both; transition: transform 0.2s; cursor: default; }
+.sug-item:hover { transform: translateX(3px); }
+@keyframes slideIn { from{opacity:0;transform:translateX(-10px)} to{opacity:1;transform:none} }
+.sug-item.tip     { background: rgba(255,179,0,0.06); border: 1px solid rgba(255,179,0,0.2); color: #d4982a; }
+.sug-item.success { background: rgba(0,255,120,0.06); border: 1px solid rgba(0,255,120,0.2); color: var(--c-ng2); }
+.sug-item.warn    { background: rgba(255,58,92,0.06);  border: 1px solid rgba(255,58,92,0.2); color: #e05570; }
+.sug-icon { font-size: 14px; margin-top: 1px; flex-shrink: 0; line-height: 1.55; }
+.sug-text { font-family: var(--f-body); font-weight: 400; }
+.sug-code { font-family: var(--f-mono); font-size: 11px; display: block; margin-top: 3px; opacity: 0.7; }
+
+/* GENERATED */
+.gen-section { display: none; }
+.gen-section.visible { display: block; animation: fadeUp 0.4s ease; }
+.gen-pw-display { background: var(--c-bg1); border: 1px solid var(--c-border2); border-radius: var(--r-md); padding: 14px 16px; display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.gen-pw-text { flex: 1; font-family: var(--f-mono); font-size: clamp(12px,2.5vw,14px); color: var(--c-ng); word-break: break-all; line-height: 1.5; letter-spacing: 1px; }
+.gen-actions { display: flex; gap: 7px; flex-shrink: 0; }
+.icon-btn { width: 36px; height: 36px; border-radius: var(--r-sm); background: var(--c-surface2); border: 1px solid var(--c-border2); color: var(--c-text2); font-size: 15px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
+.icon-btn:hover { background: var(--c-ng-mid); border-color: var(--c-border3); color: var(--c-ng); transform: scale(1.05); }
+.icon-btn:active { transform: scale(0.95); }
+.icon-btn.copied { background: rgba(0,255,120,0.15); border-color: var(--c-ng); color: var(--c-ng); }
+.gen-strength-mini { display: flex; align-items: center; gap: 8px; font-family: var(--f-mono); font-size: 11px; color: var(--c-text2); }
+.mini-dots { display: flex; gap: 3px; }
+.mini-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--c-ng); box-shadow: 0 0 5px var(--c-ng); }
+
+/* BUTTONS */
+.btn-row { display: flex; gap: 8px; margin-top: 1rem; }
+.btn { flex: 1; padding: 12px 16px; background: transparent; border: 1px solid var(--c-border2); border-radius: var(--r-md); color: var(--c-ng); font-family: var(--f-mono); font-size: 11px; font-weight: 500; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; transition: all 0.25s; display: flex; align-items: center; justify-content: center; gap: 7px; -webkit-tap-highlight-color: transparent; }
+.btn:hover { background: var(--c-ng-mid); border-color: var(--c-border3); box-shadow: 0 0 20px rgba(0,255,120,0.15); }
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: rgba(0,255,120,0.1); border-color: rgba(0,255,120,0.35); }
+.btn-primary:hover { background: rgba(0,255,120,0.2); }
+.btn-ghost { color: var(--c-text3); border-color: var(--c-border); }
+.btn-ghost:hover { color: var(--c-red); border-color: rgba(255,58,92,0.4); background: rgba(255,58,92,0.05); }
+
+/* SECURITY */
+.security-card { border-color: rgba(255,58,92,0.15); background: rgba(20,8,10,0.8); }
+.security-card::before { background: linear-gradient(90deg, transparent, rgba(255,58,92,0.6), transparent); }
+.security-card::after  { background: linear-gradient(90deg, rgba(255,58,92,0.08), transparent, rgba(255,58,92,0.08)); }
+.sec-headline { font-family: var(--f-body); font-size: 14px; font-weight: 400; color: #cc7070; line-height: 1.6; margin-bottom: 1rem; }
+.sec-headline strong { color: #ff8888; }
+.sec-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.sec-tag { padding: 4px 11px; background: rgba(255,58,92,0.06); border: 1px solid rgba(255,58,92,0.15); border-radius: 999px; font-family: var(--f-mono); font-size: 10px; color: #885060; letter-spacing: 0.5px; transition: all 0.2s; cursor: default; }
+.sec-tag:hover { background: rgba(255,58,92,0.1); color: #cc7080; }
+
+/* FOOTER */
+.footer { text-align: center; margin-top: 2rem; font-family: var(--f-mono); font-size: 10px; color: var(--c-text3); letter-spacing: 2px; opacity: 0.5; }
+.footer span { color: var(--c-ng); opacity: 0.7; }
+
+/* TOAST */
+.toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--c-surface2); border: 1px solid var(--c-border3); border-radius: var(--r-md); padding: 10px 20px; font-family: var(--f-mono); font-size: 12px; color: var(--c-ng); letter-spacing: 1px; box-shadow: 0 8px 30px rgba(0,0,0,0.5), 0 0 20px rgba(0,255,120,0.1); opacity: 0; pointer-events: none; z-index: 999; transition: all 0.3s; white-space: nowrap; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--c-bg); }
+::-webkit-scrollbar-thumb { background: var(--c-border2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--c-ng); }
+::selection { background: rgba(0,255,120,0.2); color: var(--c-ng); }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+<div class="toast" id="toast"></div>
+
+<div class="page">
+
+  <header class="header">
+    <div class="header-badge"><span class="dot-live"></span>Live Analysis · No Data Stored</div>
+    <h1>Pass<span>Guard</span></h1>
+    <p class="header-sub">Advanced password strength analyzer &amp; security coach</p>
+  </header>
+
+  <!-- INPUT CARD -->
+  <div class="card" id="inputCard">
+    <div class="card-header">
+      <span class="section-title">Password Input</span>
+      <span class="stat-pill" id="pwTypeBadge"><span>🔑</span><span id="pwTypeText">waiting</span></span>
+    </div>
+    <div class="pw-input-wrap">
+      <span class="pw-prefix" id="pwPrefix">›_</span>
+      <input id="pwInput" class="pw-input" type="password" placeholder="Enter your password to analyze…" autocomplete="off" spellcheck="false" maxlength="128">
+      <button class="eye-btn" id="eyeBtn" title="Toggle visibility">👁</button>
+      <div class="input-glow"></div>
+    </div>
+    <div class="input-meta">
+      <span class="char-counter" id="charCounter">0 / 128 chars</span>
+      <span class="pw-type-hint" id="pwTypeHint"></span>
+    </div>
+
+    <div class="strength-display">
+      <div class="gauge-wrap">
+        <svg class="gauge-svg" viewBox="0 0 90 90">
+          <circle class="gauge-track" cx="45" cy="45" r="36"/>
+          <circle class="gauge-fill" id="gaugeFill" cx="45" cy="45" r="36" stroke="var(--c-ng)"/>
+        </svg>
+        <div class="gauge-center">
+          <span class="gauge-score" id="gaugeScore">0</span>
+          <span class="gauge-max">/100</span>
+        </div>
+      </div>
+      <div class="strength-info">
+        <div class="strength-level" id="strengthLevel">Type a password</div>
+        <div class="seg-bar">
+          <div class="seg" id="seg1"></div><div class="seg" id="seg2"></div>
+          <div class="seg" id="seg3"></div><div class="seg" id="seg4"></div><div class="seg" id="seg5"></div>
+        </div>
+        <div class="stats-row">
+          <div class="stat-pill" id="spEntropy"><span>⚡</span><span id="entropyDisp">0 bits</span></div>
+          <div class="stat-pill" id="spCrack"><span>⏱</span><span id="crackDisp">instant</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="generateBtn">⚙ Generate Strong</button>
+      <button class="btn btn-ghost" id="clearBtn">✕ Clear</button>
+    </div>
+  </div>
+
+  <!-- GENERATED PASSWORD -->
+  <div class="card gen-section" id="genCard">
+    <div class="card-header">
+      <span class="section-title">Generated Password</span>
+      <div class="gen-strength-mini">
+        <div class="mini-dots"><div class="mini-dot"></div><div class="mini-dot"></div><div class="mini-dot"></div><div class="mini-dot"></div><div class="mini-dot"></div></div>
+        <span style="font-family:var(--f-mono);font-size:10px;color:var(--c-ng)">STRONG</span>
+      </div>
+    </div>
+    <div class="gen-pw-display">
+      <span class="gen-pw-text" id="genPwText">—</span>
+      <div class="gen-actions">
+        <button class="icon-btn" id="copyGenBtn" title="Copy">📋</button>
+        <button class="icon-btn" id="refreshGenBtn" title="New">🔄</button>
+        <button class="icon-btn" id="useGenBtn" title="Use this">↑</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANALYTICS -->
+  <div class="card">
+    <div class="card-header"><span class="section-title">Analytics</span></div>
+    <div class="analytics-grid">
+      <div class="metric-tile"><div class="metric-label">Entropy</div><div class="metric-value dim" id="mEntropy">—</div><div class="metric-sub">bits</div></div>
+      <div class="metric-tile"><div class="metric-label">Crack Time</div><div class="metric-value dim" id="mCrack">—</div><div class="metric-sub">@ 10B/s GPU</div></div>
+      <div class="metric-tile"><div class="metric-label">Charset</div><div class="metric-value dim" id="mCharset">—</div><div class="metric-sub">pool size</div></div>
+      <div class="metric-tile"><div class="metric-label">Combos</div><div class="metric-value dim" id="mCombos">—</div><div class="metric-sub">possibilities</div></div>
+      <div class="metric-tile"><div class="metric-label">Patterns</div><div class="metric-value dim" id="mPatterns">none</div><div class="metric-sub">detected</div></div>
+      <div class="metric-tile"><div class="metric-label">Score</div><div class="metric-value" id="mScore" style="color:var(--c-text3)">0</div><div class="metric-sub">/ 100 pts</div></div>
+    </div>
+  </div>
+
+  <!-- RULES -->
+  <div class="card">
+    <div class="card-header">
+      <span class="section-title">Security Checklist</span>
+      <span id="ruleCount" style="font-family:var(--f-mono);font-size:10px;color:var(--c-text3)">0/6 passed</span>
+    </div>
+    <div class="rules-grid">
+      <div class="rule" id="r-length"><div class="rule-check">·</div><div><div class="rule-label">Minimum Length</div><div class="rule-desc">at least 8 chars</div></div></div>
+      <div class="rule" id="r-upper"><div class="rule-check">·</div><div><div class="rule-label">Uppercase Letter</div><div class="rule-desc">A–Z required</div></div></div>
+      <div class="rule" id="r-lower"><div class="rule-check">·</div><div><div class="rule-label">Lowercase Letter</div><div class="rule-desc">a–z required</div></div></div>
+      <div class="rule" id="r-number"><div class="rule-check">·</div><div><div class="rule-label">Number</div><div class="rule-desc">0–9 required</div></div></div>
+      <div class="rule" id="r-special"><div class="rule-check">·</div><div><div class="rule-label">Special Char</div><div class="rule-desc">@#!$%^&amp;* etc.</div></div></div>
+      <div class="rule" id="r-palindrome"><div class="rule-check">·</div><div><div class="rule-label">Not Palindrome</div><div class="rule-desc">not reversible</div></div></div>
+    </div>
+  </div>
+
+  <!-- SUGGESTIONS -->
+  <div class="card">
+    <div class="card-header"><span class="section-title">Smart Suggestions</span></div>
+    <div class="sug-list" id="sugList">
+      <div class="sug-item tip"><span class="sug-icon">💡</span><span class="sug-text">Enter a password above — this section will give you personalised recommendations to make it stronger.</span></div>
+    </div>
+  </div>
+
+  <!-- SECURITY -->
+  <div class="card security-card">
+    <div class="card-header"><span class="section-title" style="color:#ff6677">Security Disclaimer</span></div>
+    <p class="sec-headline">This is a <strong>front-end only</strong> tool. Your password <strong>never leaves your browser</strong>. It improves password quality, but cannot replace full backend security. Real protection requires:</p>
+    <div class="sec-tags">
+      <span class="sec-tag">Password Hashing</span><span class="sec-tag">Salting (Argon2/bcrypt)</span>
+      <span class="sec-tag">HTTPS / TLS</span><span class="sec-tag">Rate Limiting</span>
+      <span class="sec-tag">MFA / 2FA</span><span class="sec-tag">SQL Injection Guard</span>
+      <span class="sec-tag">Brute-force Prevention</span><span class="sec-tag">Secure Session Mgmt</span>
+      <span class="sec-tag">CSRF Tokens</span><span class="sec-tag">Zero-knowledge Storage</span>
+    </div>
+  </div>
+
+  <div class="footer">PassGuard v2.0 · <span>Pure HTML · CSS · JS</span> · No framework · No tracking</div>
+</div>
+
+<script>
+const pwInput      = document.getElementById('pwInput');
+const eyeBtn       = document.getElementById('eyeBtn');
+const charCounter  = document.getElementById('charCounter');
+const pwTypeHint   = document.getElementById('pwTypeHint');
+const pwPrefix     = document.getElementById('pwPrefix');
+const inputCard    = document.getElementById('inputCard');
+const gaugeFill    = document.getElementById('gaugeFill');
+const gaugeScore   = document.getElementById('gaugeScore');
+const strengthLevel= document.getElementById('strengthLevel');
+const segs         = [1,2,3,4,5].map(i=>document.getElementById('seg'+i));
+const spEntropy    = document.getElementById('spEntropy');
+const spCrack      = document.getElementById('spCrack');
+const entropyDisp  = document.getElementById('entropyDisp');
+const crackDisp    = document.getElementById('crackDisp');
+const mEntropy     = document.getElementById('mEntropy');
+const mCrack       = document.getElementById('mCrack');
+const mCharset     = document.getElementById('mCharset');
+const mCombos      = document.getElementById('mCombos');
+const mPatterns    = document.getElementById('mPatterns');
+const mScore       = document.getElementById('mScore');
+const ruleEls      = { length:document.getElementById('r-length'), upper:document.getElementById('r-upper'), lower:document.getElementById('r-lower'), number:document.getElementById('r-number'), special:document.getElementById('r-special'), palindrome:document.getElementById('r-palindrome') };
+const ruleCount    = document.getElementById('ruleCount');
+const sugList      = document.getElementById('sugList');
+const generateBtn  = document.getElementById('generateBtn');
+const clearBtn     = document.getElementById('clearBtn');
+const genCard      = document.getElementById('genCard');
+const genPwText    = document.getElementById('genPwText');
+const copyGenBtn   = document.getElementById('copyGenBtn');
+const refreshGenBtn= document.getElementById('refreshGenBtn');
+const useGenBtn    = document.getElementById('useGenBtn');
+const toast        = document.getElementById('toast');
+const pwTypeBadge  = document.getElementById('pwTypeBadge');
+const pwTypeTextEl = document.getElementById('pwTypeText');
+
+const CIRC = 2 * Math.PI * 36;
+
+function isPalindrome(p) { const s=p.toLowerCase().replace(/[^a-z0-9]/g,''); return s.length>=3&&s===s.split('').reverse().join(''); }
+function hasSequential(p) { const s=p.toLowerCase(); for(let i=0;i<s.length-2;i++){const a=s.charCodeAt(i),b=s.charCodeAt(i+1),c=s.charCodeAt(i+2); if((b===a+1&&c===b+1)||(b===a-1&&c===b-1))return true;} return false; }
+function hasRepeating(p)  { return /(.)\1{2,}/.test(p); }
+function hasCommonWord(p) { return ['password','pass','123456','qwerty','admin','login','welcome','letmein','monkey','dragon'].some(w=>p.toLowerCase().includes(w)); }
+function calcCharset(p)   { let n=0; if(/[a-z]/.test(p))n+=26; if(/[A-Z]/.test(p))n+=26; if(/[0-9]/.test(p))n+=10; if(/[^A-Za-z0-9]/.test(p))n+=32; return n; }
+function calcEntropy(p)   { const c=calcCharset(p); return c===0?0:Math.round(p.length*Math.log2(c)); }
+function formatCrack(ent) {
+  if(ent<=0)return'—'; const s=Math.pow(2,Math.min(ent,200))/1e10;
+  if(s<0.001)return'instant'; if(s<1)return'<1 sec'; if(s<60)return Math.round(s)+'s';
+  if(s<3600)return Math.round(s/60)+' min'; if(s<86400)return Math.round(s/3600)+' hrs';
+  if(s<31536000)return Math.round(s/86400)+' days';
+  const y=s/31536000; if(y<1e3)return Math.round(y)+' yrs'; if(y<1e6)return(y/1e3).toFixed(0)+'k yrs'; if(y<1e9)return(y/1e6).toFixed(0)+'M yrs'; return '∞ yrs';
+}
+function formatCombos(ent) {
+  const n=Math.pow(2,Math.min(ent,200));
+  if(n<1e3)return n.toFixed(0); if(n<1e6)return(n/1e3).toFixed(0)+'K'; if(n<1e9)return(n/1e6).toFixed(0)+'M';
+  if(n<1e12)return(n/1e9).toFixed(0)+'B'; if(n<1e15)return(n/1e12).toFixed(0)+'T'; return'10^'+Math.floor(ent*0.301);
+}
+function detectType(p) {
+  if(!p)return{label:'waiting',lit:false};
+  const hU=/[A-Z]/.test(p),hL=/[a-z]/.test(p),hN=/[0-9]/.test(p),hS=/[^A-Za-z0-9]/.test(p);
+  const types=[(hU||hL)?'alpha':'',hN?'numeric':'',hS?'symbol':''].filter(Boolean);
+  return { label: types.join('+') || 'other', lit: types.length >= 3 };
+}
+function calcScore(p) {
+  if(!p)return 0; let s=0;
+  if(p.length>=6)s+=10; if(p.length>=8)s+=5; if(p.length>=12)s+=8; if(p.length>=16)s+=7;
+  if(/[a-z]/.test(p))s+=8; if(/[A-Z]/.test(p))s+=8; if(/[0-9]/.test(p))s+=8; if(/[^A-Za-z0-9]/.test(p))s+=16;
+  const unique=new Set(p).size; s+=Math.min(20,Math.floor((unique/p.length)*20));
+  if(isPalindrome(p))s-=15; if(hasSequential(p))s-=10; if(hasRepeating(p))s-=8; if(hasCommonWord(p))s-=20;
+  return Math.max(0,Math.min(100,s));
+}
+function setRule(key, state) {
+  const el=ruleEls[key]; const ck=el.querySelector('.rule-check');
+  el.classList.remove('pass','fail');
+  if(state==='pass'){el.classList.add('pass');ck.textContent='✓';}
+  else if(state==='fail'){el.classList.add('fail');ck.textContent='✗';}
+  else{ck.textContent='·';}
+}
+function detectPatterns(p) {
+  const f=[];
+  if(isPalindrome(p))f.push('palindrome'); if(hasSequential(p))f.push('sequential');
+  if(hasRepeating(p))f.push('repeating'); if(hasCommonWord(p))f.push('common word');
+  return f;
+}
+function buildSuggestions(p, rules, score) {
+  if(!p)return[{type:'tip',icon:'💡',text:'Enter a password above to get personalised security recommendations.'}];
+  const tips=[];
+  if(score>=80)tips.push({type:'success',icon:'✅',text:'Excellent! This password is strong and meets all major security criteria.',code:'Store it safely — use a trusted password manager.'});
+  if(!rules.length)tips.push({type:'warn',icon:'📏',text:'Too short — use at least 8 characters.',code:'Longer passwords are exponentially harder to crack.'});
+  else if(p.length<12)tips.push({type:'tip',icon:'📏',text:'Extend to 12+ characters for significantly better security.',code:'Each extra character multiplies possible combinations.'});
+  if(!rules.upper)tips.push({type:'tip',icon:'🔡',text:'Add uppercase letters (A–Z) to expand your character pool.',code:'e.g.  secure  →  Secure'});
+  if(!rules.lower)tips.push({type:'tip',icon:'🔡',text:'Include lowercase letters (a–z).',code:'Mixed case increases entropy significantly.'});
+  if(!rules.number)tips.push({type:'tip',icon:'🔢',text:'Include at least one number (0–9).',code:'e.g.  Alpha  →  Alpha7'});
+  if(!rules.special)tips.push({type:'tip',icon:'✳️',text:'Add a special character like @, #, $, !, or %.',code:'Special chars add 32 extra symbols to the pool.'});
+  if(isPalindrome(p))tips.push({type:'warn',icon:'⚠️',text:'Palindrome detected — it mirrors itself and is easy to guess.',code:'Avoid: "racecar", "abcba"'});
+  if(hasSequential(p))tips.push({type:'warn',icon:'⚠️',text:'Sequential pattern detected (abc, 123).',code:'Avoid consecutive keyboard or number sequences.'});
+  if(hasRepeating(p))tips.push({type:'warn',icon:'⚠️',text:'Repeated characters detected (aaa, 111).',code:'Replace repetition with varied characters.'});
+  if(hasCommonWord(p))tips.push({type:'warn',icon:'🚨',text:'Contains a commonly blacklisted word.',code:'Hackers use dictionaries first — avoid "password", "admin" etc.'});
+  if(score>=40&&score<70&&tips.filter(t=>t.type==='tip').length===0)tips.push({type:'tip',icon:'💡',text:'Good foundation! Push further with length and symbols.',code:'12+ chars + symbols = dramatically stronger.'});
+  return tips.length?tips:[{type:'success',icon:'🛡️',text:'No significant issues found. Great password!',code:'Consider saving it in a reputable password manager.'}];
+}
+function showToast(msg) { toast.textContent=msg; toast.classList.add('show'); setTimeout(()=>toast.classList.remove('show'),2200); }
+
+function analyze(p) {
+  const len=p.length;
+  charCounter.textContent=`${len} / 128 chars`;
+  charCounter.className='char-counter'+(len>=12?' good':len>=8?' warn':'');
+  inputCard.classList.toggle('glow-active',len>0);
+  const ti=detectType(p); pwTypeTextEl.textContent=ti.label; pwTypeBadge.className='stat-pill'+(ti.lit?' lit':'');
+  pwTypeHint.textContent=len>0?(len>=16?'excellent length':len>=12?'good length':len>=8?'minimum length':'too short'):'';
+
+  if(!p){
+    gaugeFill.style.strokeDashoffset=CIRC; gaugeScore.textContent='0'; gaugeScore.style.color='var(--c-ng)';
+    strengthLevel.className='strength-level'; strengthLevel.textContent='Type a password';
+    segs.forEach(s=>s.className='seg'); entropyDisp.textContent='0 bits'; crackDisp.textContent='instant';
+    spEntropy.className=spCrack.className='stat-pill';
+    Object.keys(ruleEls).forEach(k=>setRule(k,'neutral')); ruleCount.textContent='0/6 passed';
+    [mEntropy,mCrack,mCharset,mCombos,mPatterns].forEach(el=>{el.textContent='—';el.className='metric-value dim';});
+    mScore.textContent='0'; mScore.style.color='var(--c-text3)';
+    sugList.innerHTML=`<div class="sug-item tip"><span class="sug-icon">💡</span><span class="sug-text">Enter a password above to get personalised security recommendations.</span></div>`;
+    return;
+  }
+  const rules={length:len>=8,upper:/[A-Z]/.test(p),lower:/[a-z]/.test(p),number:/[0-9]/.test(p),special:/[^A-Za-z0-9]/.test(p)};
+  const pal=isPalindrome(p);
+  setRule('length',rules.length?'pass':'neutral'); setRule('upper',rules.upper?'pass':'neutral');
+  setRule('lower',rules.lower?'pass':'neutral'); setRule('number',rules.number?'pass':'neutral');
+  setRule('special',rules.special?'pass':'neutral'); setRule('palindrome',pal?'fail':(len>=3?'pass':'neutral'));
+  const passed=Object.values(rules).filter(Boolean).length+(len>=3&&!pal?1:0);
+  ruleCount.textContent=`${passed}/6 passed`;
+
+  const score=calcScore(p);
+  gaugeFill.style.strokeDashoffset=CIRC-(score/100)*CIRC;
+  gaugeScore.textContent=score;
+
+  let cls,color,segCls;
+  if(score<40){cls='weak';color='var(--c-weak)';segCls='active-weak';}
+  else if(score<70){cls='medium';color='var(--c-medium)';segCls='active-medium';}
+  else{cls='strong';color='var(--c-strong)';segCls='active-strong';}
+
+  gaugeFill.style.stroke=color; gaugeScore.style.color=color;
+  strengthLevel.className=`strength-level ${cls}`;
+  strengthLevel.textContent=cls==='weak'?'⚠ Weak':cls==='medium'?'◑ Medium':'✦ Strong';
+
+  const actSeg=score<40?1:score<55?2:score<70?3:score<85?4:5;
+  segs.forEach((s,i)=>{s.className='seg'+(i<actSeg?` ${segCls}`:'');});
+
+  const ent=calcEntropy(p); const ct=formatCrack(ent);
+  entropyDisp.textContent=ent+' bits'; crackDisp.textContent=ct;
+  spEntropy.className='stat-pill'+(ent>=60?' lit':''); spCrack.className='stat-pill'+(ent>=60?' lit':'');
+
+  const charset=calcCharset(p); const patterns=detectPatterns(p);
+  mEntropy.textContent=ent; mEntropy.className='metric-value'+(ent<40?' dim':'');
+  mCrack.textContent=ct;    mCrack.className='metric-value dim';
+  mCharset.textContent=charset; mCharset.className='metric-value'+(charset<36?' dim':'');
+  mCombos.textContent=formatCombos(ent); mCombos.className='metric-value'+(ent<40?' dim':'');
+  mPatterns.textContent=patterns.length?patterns.join(', '):'none'; mPatterns.className='metric-value dim';
+  mScore.textContent=score; mScore.style.color=color;
+
+  const sugs=buildSuggestions(p,rules,score);
+  sugList.innerHTML=sugs.map((s,i)=>`<div class="sug-item ${s.type}" style="animation-delay:${i*0.06}s"><span class="sug-icon">${s.icon}</span><span class="sug-text">${s.text}${s.code?`<span class="sug-code">${s.code}</span>`:''}</span></div>`).join('');
+}
+
+function generatePassword() {
+  const lo='abcdefghijklmnpqrstuvwxyz',up='ABCDEFGHJKLMNPQRSTUVWXYZ',nu='23456789',sy='@#$!%*&^~?+=';
+  const all=lo+up+nu+sy;
+  let pw=[lo[Math.random()*lo.length|0],lo[Math.random()*lo.length|0],lo[Math.random()*lo.length|0],up[Math.random()*up.length|0],up[Math.random()*up.length|0],nu[Math.random()*nu.length|0],nu[Math.random()*nu.length|0],sy[Math.random()*sy.length|0],sy[Math.random()*sy.length|0]];
+  for(let i=0;i<7;i++)pw.push(all[Math.random()*all.length|0]);
+  return pw.sort(()=>Math.random()-0.5).join('');
+}
+
+let isVisible=false;
+eyeBtn.addEventListener('click',()=>{isVisible=!isVisible;pwInput.type=isVisible?'text':'password';eyeBtn.textContent=isVisible?'🙈':'👁';});
+pwInput.addEventListener('input',()=>analyze(pwInput.value));
+pwInput.addEventListener('focus',()=>pwPrefix.style.opacity='1');
+pwInput.addEventListener('blur',()=>pwPrefix.style.opacity=pwInput.value?'0.5':'0.4');
+clearBtn.addEventListener('click',()=>{pwInput.value='';analyze('');genCard.classList.remove('visible');pwInput.focus();});
+generateBtn.addEventListener('click',()=>{genPwText.textContent=generatePassword();genCard.classList.add('visible');genCard.scrollIntoView({behavior:'smooth',block:'nearest'});});
+refreshGenBtn.addEventListener('click',()=>{genPwText.textContent=generatePassword();});
+copyGenBtn.addEventListener('click',()=>{navigator.clipboard.writeText(genPwText.textContent).then(()=>{copyGenBtn.textContent='✅';copyGenBtn.classList.add('copied');showToast('Password copied to clipboard');setTimeout(()=>{copyGenBtn.textContent='📋';copyGenBtn.classList.remove('copied');},2000);});});
+useGenBtn.addEventListener('click',()=>{pwInput.value=genPwText.textContent;pwInput.type='text';isVisible=true;eyeBtn.textContent='🙈';analyze(pwInput.value);pwInput.focus();pwInput.scrollIntoView({behavior:'smooth',block:'center'});showToast('Password loaded into input');});
+analyze('');
+</script>
+</body>
+</html>
